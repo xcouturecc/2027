@@ -16,7 +16,7 @@ class Journal(unittest.TestCase):
         now = datetime(2027,1,1,22,10,tzinfo=app.zone)
         rows = [{"body":"今天的起床时间是--2026-01-01 06:00:00。"}]
         with patch.object(src,"issue",return_value={"number":4}), patch.object(
-                src,"comments",return_value=rows), patch.object(src,"api") as send:
+                src,"comments",return_value=rows), patch.object(src,"api") as send, patch.object(src,"notify"):
             self.assertTrue(app.checkin(now))
             rows.append(send.call_args.args[1])
             self.assertFalse(app.checkin(now))
@@ -58,7 +58,7 @@ class Journal(unittest.TestCase):
                 self.assertIn("2027-12-01 — 2027-12-31",Path("reports.md").read_text())
 
     def test_refresh_and_failure(self):
-        with patch.dict(os.environ,{"GITHUB_TOKEN":"fake","TG_TOKEN":""}), patch.object(
+        with patch.dict(os.environ,{"GITHUB_TOKEN":"fake","TG_TOKEN":"","DINGTALK_WEBHOOK":""}), patch.object(
                 app,"datetime") as dt, patch.object(app,"checkin") as check, patch.object(
                 src,"issue",return_value={}), patch.object(src,"runs",side_effect=TimeoutError), patch.object(
                 src,"notify") as notify, patch.object(app,"render") as render:
@@ -69,7 +69,7 @@ class Journal(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 app.main("record")
             check.assert_called_once()
-            notify.assert_called_once()
+            notify.assert_not_called()
             render.assert_not_called()
 
     def test_seven_cutoff(self):
@@ -93,3 +93,54 @@ class Journal(unittest.TestCase):
         ElementTree.fromstring(svg)
         self.assertIn("<polyline",svg)
         self.assertNotIn("_p~iF",svg)
+
+    def test_duplicate_notice(self):
+        now = datetime(2027,1,1,8,30,tzinfo=app.zone)
+        with patch.object(src,"issue",return_value={"number":11}), patch.object(src,"comments",
+                return_value=[{"body":"今天的起床时间是--2027-01-01 00:00:00。"}]), patch.object(
+                src,"notify") as out, patch.object(src,"api") as write:
+            self.assertFalse(app.checkin(now))
+            write.assert_not_called()
+            self.assertIn("00:00",out.call_args.args[0])
+
+    def test_write_failure_notification(self):
+        with patch.dict(os.environ,{"GITHUB_TOKEN":"offline"}), patch.object(app,"datetime") as dt, patch.object(
+                app,"checkin",side_effect=TimeoutError), patch.object(src,"notify") as out:
+            dt.now.return_value=datetime(src.year,3,1,6,tzinfo=app.zone)
+            with self.assertRaises(SystemExit):
+                app.main("record")
+            out.assert_called_once()
+            self.assertIn("未能确认",out.call_args.args[0])
+
+    def test_empty_optional_sources(self):
+        from morning import digest
+        d=date(2028,12,31)
+        text=digest(d,{d:420},None,[None]*6,"demo/2028")
+        self.assertIn("100.0%",text)
+        self.assertIn("跑量暂不可用",text)
+        self.assertNotIn("GitHub",text)
+        self.assertIn("早起 0 天",text)
+
+    def test_weather_and_mileage(self):
+        from morning import digest,weather_text
+        weather=weather_text({"current_condition":[{"temp_C":"9"}],"weather":[
+            {"mintempC":"8","maxtempC":"23","astronomy":[{"sunrise":"06:37 AM","sunset":"04:59 PM"}]}]})
+        d=date(2027,1,1)
+        text=digest(d,{d:400},{d:3,d-dash.DAY:7},[weather]+[None]*5,"demo/2027")
+        self.assertIn("16:59",text)
+        self.assertIn("本周 10.00 km",text)
+        self.assertIn("年度 3.00 km",text)
+
+    def test_single_digest(self):
+        with patch.dict(os.environ, {"GITHUB_TOKEN":"fake","TG_TOKEN":"fake","MESSAGE":"附言"}, clear=True), \
+                patch.object(app,"datetime") as dt, patch.object(app,"checkin",return_value=True), \
+                patch.object(src,"issue",return_value={}), patch.object(src,"runs",return_value={}), \
+                patch.object(src,"extras",return_value=[None]*6), patch.object(src,"notify") as out, \
+                patch.object(app,"render"):
+            dt.now.return_value = datetime(src.year,2,1,6,tzinfo=app.zone)
+            app.main("record")
+            out.assert_called_once()
+            body = out.call_args.args[0]
+            self.assertIn("我的早起",body)
+            self.assertIn("附言",body)
+            self.assertNotIn("起床打卡成功",body)

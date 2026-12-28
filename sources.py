@@ -114,16 +114,20 @@ def chinese_weather(current):
 def extras(day, zone):
     yesterday = day - timedelta(days=1)
     def weather():
-        data = fetch("https://wttr.in/Hangzhou?format=j1&lang=zh")
-        w = data["weather"][0]
-        return f"杭州 · {chinese_weather(data['current_condition'][0])} {w['mintempC']}～{w['maxtempC']}°C"
+        from morning import weather_text
+        return weather_text(fetch("https://wttr.in/Hangzhou?format=j1&lang=zh"))
 
     def activity():
         events = fetch(f"https://api.github.com/users/{owner}/events/public?per_page=100")
         from datetime import datetime
         rows = [e for e in events if datetime.fromisoformat(e["created_at"]).astimezone(
             zone).date() == yesterday]
-        return f"昨日 GitHub · 最近 100 条公开动态中有 {len(rows)} 条，涉及 {len({e['repo']['name'] for e in rows})} 个仓库"
+        if not rows:
+            return None
+        names = sorted({e["repo"]["name"] for e in rows})
+        pushes = sum(e["type"]=="PushEvent" for e in rows)
+        return (f"昨日 GitHub · {len(rows)} 条公开动态，{pushes} 次推送\n"
+                + "、".join(names[:3]) + (f" 等 {len(names)} 个仓库" if len(names)>3 else ""))
 
     def history():
         target = f"{owner}/{day.year-1}"
@@ -151,7 +155,7 @@ def notify(body):
     if token and chat:
         def telegram():
             if not fetch(f"https://api.telegram.org/bot{token}/sendMessage",
-                         {"chat_id": chat, "text": body[:4000]})["ok"]:
+                         {"chat_id": chat, "text": body[:4000], "link_preview_options":{"is_disabled":True}})["ok"]:
                 raise ValueError()
         optional("Telegram", telegram)
     url, secret = env("DINGTALK_WEBHOOK"), env("DINGTALK_SECRET")

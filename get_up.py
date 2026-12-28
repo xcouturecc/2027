@@ -7,7 +7,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import sources as src
-from dashboard import excerpt, DAY, clock, countdown, render, streak, summary
+from morning import digest
+from dashboard import excerpt, DAY, clock, countdown, render
 
 cfg = tomllib.loads(Path("journal.toml").read_text())
 zone = ZoneInfo(cfg["timezone"])
@@ -17,7 +18,9 @@ def checkin(now):
     item = src.issue("GET UP", create=True)
     day = now.date()
     since = (day-DAY).isoformat()+"T00:00:00Z"
-    if day in src.records(src.comments(item, since=since)):
+    previous = src.records(src.comments(item, since=since)).get(day)
+    if previous is not None:
+        src.notify(f"☕ 今天已经打过卡了，首次打卡时间 {clock(previous)}。")
         print("今天已记录")
         return False
     src.api(f"issues/{item['number']}/comments",
@@ -47,44 +50,42 @@ def main(mode):
     if mode not in ("record","refresh") or not src.env("GITHUB_TOKEN"):
         raise SystemExit("请使用 preview 本地预览，写入需由工作流触发")
     if mode == "record" and today.year != year:
+        src.notify("❌ 打卡失败，请切换到当年仓库。")
         raise SystemExit("年份不符，请切换到当年仓库")
     if today.year < year or today > date(year+1,1,2):
         return
-    fresh = mode == "record" and checkin(now)
+    fresh = mode == "record"
     if fresh:
-        parts = [f"✅ 起床打卡 · {now:%Y-%m-%d %H:%M}", src.env("MESSAGE","")[:300],
-                 *countdown(cfg,today), src.optional("佳明快照",lambda: private_metrics(today))]
-        src.notify("\n\n".join(filter(None,parts)))
-    item = src.issue("GET UP")
-    times = {d:m for d,m in src.records(src.comments(item)).items() if d.year==year}
+        try:
+            fresh = checkin(now)
+        except Exception as exc:
+            src.notify("❌ 未能确认打卡成功，请检查打卡记录后重试。")
+            raise SystemExit(f"打卡未确认 ({type(exc).__name__})") from None
+    try:
+        item = src.issue("GET UP")
+        times = {d:m for d,m in src.records(src.comments(item)).items() if d.year==year}
+        if fresh:
+            times.setdefault(today,now.hour*60+now.minute)
+    except Exception:
+        if fresh:
+            src.notify("✅ 打卡已保存，历史记录暂不可用，晨报未生成。")
+        raise SystemExit("读取记录失败") from None
+    runs = src.optional("跑步汇总",lambda:src.runs(cfg["running"]))
+    if fresh and (src.env("TG_TOKEN") or src.env("DINGTALK_WEBHOOK")):
+        try:
+            options = [src.env("MESSAGE","")[:300], *countdown(cfg,today),src.optional("佳明快照",lambda: private_metrics(today))]
+            message = digest(today,times,runs,src.extras(today,zone),src.repo,options)
+        except Exception:
+            message = "✅ 打卡已保存，部分数据暂不可用，晨报未生成。"
+        src.notify(message)
+    if runs is None:
+        raise SystemExit("跑量暂不可用，保留上次报表，打卡记录不受影响")
     book = src.issue("周志", create=True)
     weeks = {}
     for row in src.comments(book):
         d = datetime.fromisoformat(row["created_at"]).astimezone(zone).date()
         if d.year == year and row["user"]["login"] == src.owner:
             weeks[d] = (row["html_url"], excerpt(row["body"]))
-    runs = src.optional("跑步汇总",lambda:src.runs(cfg["running"]))
-    if fresh and (src.env("TG_TOKEN") or src.env("DINGTALK_WEBHOOK")):
-        stats,_ = summary(date(year,1,1),today,times,runs,weeks)
-        delta = ""
-        if today-DAY in times and today in times:
-            diff = times[today]-times[today-DAY]
-            delta = f"比昨天{'晚' if diff>0 else '早'} {abs(diff)} 分钟" if diff else "与昨天同一时间"
-        km = ""
-        if runs is not None:
-            weekly = sum(v for d,v in runs.items() if today-today.weekday()*DAY <= d <= today)
-            km = f"🏃 跑步记录\n昨日 {runs.get(today-DAY,0):.2f} km · 本周 {weekly:.2f} km"
-        wake, sport = stats.split("\n\n")
-        parts = [f"☀️ 早安 · 今年第 {now.timetuple().tm_yday} 天",
-                 f"⏰ 连续打卡 {streak(times)[0]} 天" + (f" · {delta}" if delta else "")
-                 + "\n" + wake.replace(" · 早起","\n早起"),
-                 km + "\n" + "年度" + sport if km else sport]
-        for icon, detail in zip(["🌤️","💻","📅","📖","🍃","🌏"],src.extras(today,zone)):
-            if detail:
-                parts.append(f"{icon} {detail}")
-        src.notify("\n\n".join(filter(None,parts)))
-    if runs is None:
-        raise SystemExit("跑量暂不可用，保留上次报表，打卡记录不受影响")
     render(year,today,cfg,times,runs,weeks,src.repo)
 
 
