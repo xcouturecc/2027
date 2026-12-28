@@ -1,0 +1,49 @@
+name: GET UP
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: 推送附言（请勿输入隐私信息）
+        required: false
+      mode:
+        description: 打卡或仅刷新
+        type: choice
+        options: [record, refresh]
+        default: record
+
+permissions:
+  issues: write
+  contents: write
+concurrency:
+  group: annual-journal
+  cancel-in-progress: false
+jobs:
+  journal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest
+      - name: 记录与更新
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode || 'record' }}
+          MESSAGE: ${{ inputs.message }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
+          DINGTALK_SECRET: ${{ secrets.DINGTALK_SECRET }}
+          GARMIN_SNAPSHOT: ${{ secrets.GARMIN_SNAPSHOT }}
+        run: python get_up.py "$MODE"
+      - name: 更新年度档案
+        run: |
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add -- README.md calendar.svg tracks.svg trends.svg reports.md
+          if ! git diff --cached --quiet; then
+            git commit -m "更新年度档案"
+            git push
+          fi

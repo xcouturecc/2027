@@ -1,0 +1,11 @@
+title = "三羊开泰"
+timezone = "Asia/Shanghai"
+running = "xcouturecc/running"
+# 按实际目标填写，0 表示暂未设置
+[goals]
+"公里" = 0
+"打卡" = 0
+"周志" = 0
+# 自定义项目用 [已完成, 目标]，例如 "阅读（本）" = [0, 12]
+[countdown]
+# "比赛" = 2027-03-21
