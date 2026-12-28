@@ -58,7 +58,7 @@ class Journal(unittest.TestCase):
                 self.assertIn("2027-12-01 — 2027-12-31",Path("reports.md").read_text())
 
     def test_refresh_and_failure(self):
-        with patch.dict(os.environ,{"GITHUB_TOKEN":"fake","TG_TOKEN":"","DINGTALK_WEBHOOK":""}), patch.object(
+        with patch.dict(os.environ,{"GITHUB_TOKEN":"fake","BARK_URL":""}), patch.object(
                 app,"datetime") as dt, patch.object(app,"checkin") as check, patch.object(
                 src,"issue",return_value={}), patch.object(src,"runs",side_effect=TimeoutError), patch.object(
                 src,"notify") as notify, patch.object(app,"render") as render:
@@ -115,7 +115,7 @@ class Journal(unittest.TestCase):
     def test_empty_optional_sources(self):
         from morning import digest
         d=date(2028,12,31)
-        text=digest(d,{d:420},None,[None]*6,"demo/2028")
+        text=digest(d,{d:420},None,[None]*6,"demo/2028")["body"]
         self.assertIn("100.0%",text)
         self.assertIn("跑量暂不可用",text)
         self.assertNotIn("GitHub",text)
@@ -126,13 +126,13 @@ class Journal(unittest.TestCase):
         weather=weather_text({"current_condition":[{"temp_C":"9"}],"weather":[
             {"mintempC":"8","maxtempC":"23","astronomy":[{"sunrise":"06:37 AM","sunset":"04:59 PM"}]}]})
         d=date(2027,1,1)
-        text=digest(d,{d:400},{d:3,d-dash.DAY:7},[weather]+[None]*5,"demo/2027")
+        text=digest(d,{d:400},{d:3,d-dash.DAY:7},[weather]+[None]*5,"demo/2027")["body"]
         self.assertIn("16:59",text)
         self.assertIn("本周 10.00 km",text)
         self.assertIn("年度 3.00 km",text)
 
     def test_single_digest(self):
-        with patch.dict(os.environ, {"GITHUB_TOKEN":"fake","TG_TOKEN":"fake","MESSAGE":"附言"}, clear=True), \
+        with patch.dict(os.environ, {"GITHUB_TOKEN":"fake","BARK_URL":"fake","MESSAGE":"附言"}, clear=True), \
                 patch.object(app,"datetime") as dt, patch.object(app,"checkin",return_value=True), \
                 patch.object(src,"issue",return_value={}), patch.object(src,"runs",return_value={}), \
                 patch.object(src,"extras",return_value=[None]*6), patch.object(src,"notify") as out, \
@@ -140,7 +140,18 @@ class Journal(unittest.TestCase):
             dt.now.return_value = datetime(src.year,2,1,6,tzinfo=app.zone)
             app.main("record")
             out.assert_called_once()
-            body = out.call_args.args[0]
-            self.assertIn("我的早起",body)
+            body = out.call_args.args[0]["body"]
+            self.assertIn("连续打卡",body)
             self.assertIn("附言",body)
             self.assertNotIn("起床打卡成功",body)
+
+    def test_bark(self):
+        with patch.object(src,"fetch",return_value={"code":200}) as post:
+            src.send_bark("已记录","https://bark.xcouture.cc/demo/")
+            endpoint, payload = post.call_args.args
+            self.assertEqual(endpoint,"https://bark.xcouture.cc/push")
+            self.assertEqual(payload["device_key"],"demo")
+            self.assertEqual(payload["body"],"已记录")
+            with self.assertRaises(ValueError):
+                src.send_bark("已记录","https://example.com/demo/")
+            post.assert_called_once()

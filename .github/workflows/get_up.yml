@@ -32,10 +32,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           MODE: ${{ inputs.mode || 'record' }}
           MESSAGE: ${{ inputs.message }}
-          TG_TOKEN: ${{ secrets.TG_TOKEN }}
-          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
-          DINGTALK_WEBHOOK: ${{ secrets.DINGTALK_WEBHOOK }}
-          DINGTALK_SECRET: ${{ secrets.DINGTALK_SECRET }}
+          BARK_URL: ${{ secrets.BARK_URL }}
           GARMIN_SNAPSHOT: ${{ secrets.GARMIN_SNAPSHOT }}
         run: python get_up.py "$MODE"
       - name: 更新年度档案

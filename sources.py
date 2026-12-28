@@ -1,13 +1,9 @@
-import base64
-import hmac
 import json
 import os
 import re
 import sqlite3
 import tempfile
-import time
 from datetime import date, timedelta
-from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 env = os.getenv
@@ -142,29 +138,33 @@ def extras(day, zone):
         return f"历史上的今天 · {rows[0]['year']} 年 {rows[0]['text']}"
 
     def poem():
-        return fetch("https://v2.jinrishici.com/one.json")["data"]["content"]
+        data = fetch("https://v2.jinrishici.com/one.json")["data"]
+        author = (data.get("origin") or {}).get("author")
+        return data["content"] + (f"　— {author}" if author else "")
 
     country = ["jpn", "ita", "fra", "nor", "can", "aus", "usa"][day.weekday()]
+    place = ["日本","意大利","法国","挪威","加拿大","澳大利亚","美国"][day.weekday()]
     return [optional(name, fn) for name, fn in [
         ("天气", weather), ("动态", activity), ("回顾", history), ("历史", fact), ("诗词", poem)
-    ]] + [f"今日街景 https://randomstreetview.com/#{country}"]
+    ]] + [f"今日街景 · {place} https://randomstreetview.com/#{country}"]
 
 
-def notify(body):
-    token, chat = env("TG_TOKEN"), env("TG_CHAT_ID")
-    if token and chat:
-        def telegram():
-            if not fetch(f"https://api.telegram.org/bot{token}/sendMessage",
-                         {"chat_id": chat, "text": body[:4000], "link_preview_options":{"is_disabled":True}})["ok"]:
-                raise ValueError()
-        optional("Telegram", telegram)
-    url, secret = env("DINGTALK_WEBHOOK"), env("DINGTALK_SECRET")
-    if url:
-        if secret:
-            stamp = str(int(time.time()*1000))
-            digest = hmac.digest(secret.encode(), f"{stamp}\n{secret}".encode(), hashlib.sha256)
-            url += "&" + urlencode(dict(timestamp=stamp, sign=base64.b64encode(digest)))
-        def ding():
-            if fetch(url, {"msgtype": "text", "text": {"content": body}})["errcode"]:
-                raise ValueError()
-        optional("钉钉", ding)
+def send_bark(message, address):
+    match = re.fullmatch(r"https://bark\.xcouture\.cc/([A-Za-z0-9_-]+)/?", address.strip())
+    if not match:
+        raise ValueError("BARK_URL 配置无效")
+    if isinstance(message, str):
+        message = {"title": "起床打卡", "body": message}
+    payload = {"group": "起床打卡", "isArchive": "1", **message, "device_key": match[1]}
+    if len(json.dumps(payload, ensure_ascii=False).encode()) > 3300:
+        payload["body"] = payload["body"].encode()[:2600].decode(errors="ignore") + "…"
+    result = fetch("https://bark.xcouture.cc/push", payload, headers={"User-Agent":"CoutureJournal/1.0"})
+    if result.get("code") != 200:
+        raise ValueError("Bark 未确认接收")
+    return True
+
+
+def notify(message):
+    address = env("BARK_URL")
+    if address:
+        return optional("Bark", lambda: send_bark(message,address))

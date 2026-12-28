@@ -71,7 +71,7 @@ def main(mode):
             src.notify("✅ 打卡已保存，历史记录暂不可用，晨报未生成。")
         raise SystemExit("读取记录失败") from None
     runs = src.optional("跑步汇总",lambda:src.runs(cfg["running"]))
-    if fresh and (src.env("TG_TOKEN") or src.env("DINGTALK_WEBHOOK")):
+    if fresh and src.env("BARK_URL"):
         try:
             options = [src.env("MESSAGE","")[:300], *countdown(cfg,today),src.optional("佳明快照",lambda: private_metrics(today))]
             message = digest(today,times,runs,src.extras(today,zone),src.repo,options)
