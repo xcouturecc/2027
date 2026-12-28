@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+<title>晨光山路</title>
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#8dd6d5"/><stop offset=".46" stop-color="#ffedc4"/></linearGradient>
+<linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ff8441"/><stop offset="1" stop-color="#ffc155"/></linearGradient>
+</defs>
+<path fill="url(#sky)" d="M0 0H128V128H0Z"/>
+<circle cx="70" cy="47" r="31" fill="#fff3cf"/>
+<circle cx="70" cy="47" r="27" fill="url(#sun)"/>
+<path fill="#fff6de" d="M0 30h16q8-9 17-3l14 4H0Zm89 10 12-3q6-5 15-1l12-1v5Z"/>
+<path fill="#409d98" d="M0 58 33 34 68 66 105 41 128 57V128H0Z"/>
+<path fill="#13696f" d="M0 41Q36 51 70 77Q100 59 128 46V128H0Z"/>
+<path fill="#073f4a" d="M0 63Q36 65 69 80Q97 65 128 64V128H0Z"/>
+<path fill="#ffda91" d="M13 128Q25 101 73 96C110 92 81 85 61 83Q32 78 71 72C52 78 56 79 73 80C115 83 118 99 83 106Q54 112 52 128Z"/>
+</svg>

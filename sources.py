@@ -142,11 +142,9 @@ def extras(day, zone):
         author = (data.get("origin") or {}).get("author")
         return data["content"] + (f"　— {author}" if author else "")
 
-    country = ["jpn", "ita", "fra", "nor", "can", "aus", "usa"][day.weekday()]
-    place = ["日本","意大利","法国","挪威","加拿大","澳大利亚","美国"][day.weekday()]
     return [optional(name, fn) for name, fn in [
         ("天气", weather), ("动态", activity), ("回顾", history), ("历史", fact), ("诗词", poem)
-    ]] + [f"今日街景 · {place} https://randomstreetview.com/#{country}"]
+    ]]
 
 
 def send_bark(message, address):
@@ -155,7 +153,9 @@ def send_bark(message, address):
         raise ValueError("BARK_URL 配置无效")
     if isinstance(message, str):
         message = {"title": "起床打卡", "body": message}
-    payload = {"group": "起床打卡", "isArchive": "1", **message, "device_key": match[1]}
+    payload = {"group": "起床打卡", "isArchive": "1",
+               "icon": f"https://raw.githubusercontent.com/{repo}/main/sunrise.png",
+               **message, "device_key": match[1]}
     if len(json.dumps(payload, ensure_ascii=False).encode()) > 3300:
         payload["body"] = payload["body"].encode()[:2600].decode(errors="ignore") + "…"
     result = fetch("https://bark.xcouture.cc/push", payload, headers={"User-Agent":"CoutureJournal/1.0"})

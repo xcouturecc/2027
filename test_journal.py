@@ -17,9 +17,9 @@ class Journal(unittest.TestCase):
         rows = [{"body":"今天的起床时间是--2026-01-01 06:00:00。"}]
         with patch.object(src,"issue",return_value={"number":4}), patch.object(
                 src,"comments",return_value=rows), patch.object(src,"api") as send, patch.object(src,"notify"):
-            self.assertTrue(app.checkin(now))
+            self.assertTrue(app.checkin(now,{"number":4}))
             rows.append(send.call_args.args[1])
-            self.assertFalse(app.checkin(now))
+            self.assertFalse(app.checkin(now,{"number":4}))
             send.assert_called_once()
 
     def test_bot_issue_and_foreign_comments(self):
@@ -60,15 +60,18 @@ class Journal(unittest.TestCase):
     def test_refresh_and_failure(self):
         with patch.dict(os.environ,{"GITHUB_TOKEN":"fake","BARK_URL":""}), patch.object(
                 app,"datetime") as dt, patch.object(app,"checkin") as check, patch.object(
-                src,"issue",return_value={}), patch.object(src,"runs",side_effect=TimeoutError), patch.object(
+                src,"issue",return_value={}) as issue, patch.object(src,"runs",side_effect=TimeoutError), patch.object(
                 src,"notify") as notify, patch.object(app,"render") as render:
             dt.now.return_value=datetime(src.year,2,1,6,tzinfo=app.zone)
             with self.assertRaises(SystemExit):
                 app.main("refresh")
             check.assert_not_called()
+            issue.reset_mock()
             with self.assertRaises(SystemExit):
                 app.main("record")
             check.assert_called_once()
+            self.assertEqual([c.args[0] for c in issue.call_args_list],["GET UP","周志"])
+            self.assertTrue(all(c.kwargs["create"] for c in issue.call_args_list))
             notify.assert_not_called()
             render.assert_not_called()
 
@@ -99,13 +102,13 @@ class Journal(unittest.TestCase):
         with patch.object(src,"issue",return_value={"number":11}), patch.object(src,"comments",
                 return_value=[{"body":"今天的起床时间是--2027-01-01 00:00:00。"}]), patch.object(
                 src,"notify") as out, patch.object(src,"api") as write:
-            self.assertFalse(app.checkin(now))
+            self.assertFalse(app.checkin(now,{"number":4}))
             write.assert_not_called()
             self.assertIn("00:00",out.call_args.args[0])
 
     def test_write_failure_notification(self):
         with patch.dict(os.environ,{"GITHUB_TOKEN":"offline"}), patch.object(app,"datetime") as dt, patch.object(
-                app,"checkin",side_effect=TimeoutError), patch.object(src,"notify") as out:
+                src,"issue",side_effect=TimeoutError), patch.object(src,"notify") as out:
             dt.now.return_value=datetime(src.year,3,1,6,tzinfo=app.zone)
             with self.assertRaises(SystemExit):
                 app.main("record")
@@ -115,7 +118,7 @@ class Journal(unittest.TestCase):
     def test_empty_optional_sources(self):
         from morning import digest
         d=date(2028,12,31)
-        text=digest(d,{d:420},None,[None]*6,"demo/2028")["body"]
+        text=digest(d,{d:420},None,[None]*5)["body"]
         self.assertIn("100.0%",text)
         self.assertIn("跑量暂不可用",text)
         self.assertNotIn("GitHub",text)
@@ -126,7 +129,7 @@ class Journal(unittest.TestCase):
         weather=weather_text({"current_condition":[{"temp_C":"9"}],"weather":[
             {"mintempC":"8","maxtempC":"23","astronomy":[{"sunrise":"06:37 AM","sunset":"04:59 PM"}]}]})
         d=date(2027,1,1)
-        text=digest(d,{d:400},{d:3,d-dash.DAY:7},[weather]+[None]*5,"demo/2027")["body"]
+        text=digest(d,{d:400},{d:3,d-dash.DAY:7},[weather]+[None]*4)["body"]
         self.assertIn("16:59",text)
         self.assertIn("本周 10.00 km",text)
         self.assertIn("年度 3.00 km",text)
@@ -135,12 +138,14 @@ class Journal(unittest.TestCase):
         with patch.dict(os.environ, {"GITHUB_TOKEN":"fake","BARK_URL":"fake","MESSAGE":"附言"}, clear=True), \
                 patch.object(app,"datetime") as dt, patch.object(app,"checkin",return_value=True), \
                 patch.object(src,"issue",return_value={}), patch.object(src,"runs",return_value={}), \
-                patch.object(src,"extras",return_value=[None]*6), patch.object(src,"notify") as out, \
+                patch.object(src,"extras",return_value=[None]*5), patch.object(src,"notify") as out, \
                 patch.object(app,"render"):
             dt.now.return_value = datetime(src.year,2,1,6,tzinfo=app.zone)
             app.main("record")
             out.assert_called_once()
             body = out.call_args.args[0]["body"]
+            self.assertNotIn("url",out.call_args.args[0])
+            self.assertNotIn("https://",body)
             self.assertIn("连续打卡",body)
             self.assertIn("附言",body)
             self.assertNotIn("起床打卡成功",body)
@@ -152,6 +157,7 @@ class Journal(unittest.TestCase):
             self.assertEqual(endpoint,"https://bark.xcouture.cc/push")
             self.assertEqual(payload["device_key"],"demo")
             self.assertEqual(payload["body"],"已记录")
+            self.assertEqual(payload["icon"],f"https://raw.githubusercontent.com/{src.repo}/main/sunrise.png")
             with self.assertRaises(ValueError):
                 src.send_bark("已记录","https://example.com/demo/")
             post.assert_called_once()

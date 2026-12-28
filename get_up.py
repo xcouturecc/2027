@@ -14,8 +14,7 @@ cfg = tomllib.loads(Path("journal.toml").read_text())
 zone = ZoneInfo(cfg["timezone"])
 
 
-def checkin(now):
-    item = src.issue("GET UP", create=True)
+def checkin(now, item):
     day = now.date()
     since = (day-DAY).isoformat()+"T00:00:00Z"
     previous = src.records(src.comments(item, since=since)).get(day)
@@ -55,14 +54,16 @@ def main(mode):
     if today.year < year or today > date(year+1,1,2):
         return
     fresh = mode == "record"
-    if fresh:
-        try:
-            fresh = checkin(now)
-        except Exception as exc:
-            src.notify("❌ 未能确认打卡成功，请检查打卡记录后重试。")
-            raise SystemExit(f"打卡未确认 ({type(exc).__name__})") from None
     try:
-        item = src.issue("GET UP")
+        item = src.issue("GET UP", create=True)
+        if fresh:
+            fresh = checkin(now, item)
+    except Exception:
+        if fresh:
+            src.notify("❌ 未能确认打卡成功，请检查打卡记录后重试。")
+        raise SystemExit("打卡记录初始化失败") from None
+    book = src.optional("周志初始化", lambda: src.issue("周志", create=True))
+    try:
         times = {d:m for d,m in src.records(src.comments(item)).items() if d.year==year}
         if fresh:
             times.setdefault(today,now.hour*60+now.minute)
@@ -74,13 +75,14 @@ def main(mode):
     if fresh and src.env("BARK_URL"):
         try:
             options = [src.env("MESSAGE","")[:300], *countdown(cfg,today),src.optional("佳明快照",lambda: private_metrics(today))]
-            message = digest(today,times,runs,src.extras(today,zone),src.repo,options)
+            message = digest(today,times,runs,src.extras(today,zone),options)
         except Exception:
             message = "✅ 打卡已保存，部分数据暂不可用，晨报未生成。"
         src.notify(message)
     if runs is None:
         raise SystemExit("跑量暂不可用，保留上次报表，打卡记录不受影响")
-    book = src.issue("周志", create=True)
+    if book is None:
+        raise SystemExit("周志暂不可用，保留上次报表")
     weeks = {}
     for row in src.comments(book):
         d = datetime.fromisoformat(row["created_at"]).astimezone(zone).date()

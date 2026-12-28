@@ -23,10 +23,10 @@ def weather_text(data):
     return "\n".join(lines)
 
 
-def digest(day,times,runs,extras,repo,options=()):
+def digest(day,times,runs,extras,options=()):
     start, end = date(day.year,1,1), date(day.year+1,1,1)
     pct = ((day-start).days+1)/(end-start).days
-    weather, activity, history, fact, poem, street = extras
+    weather, activity, history, fact, poem = extras
     times = {d:m for d,m in times.items() if start<=d<=day}
     avg = round(mean(times.values()))
     diff = times[day]-avg
@@ -59,9 +59,5 @@ def digest(day,times,runs,extras,repo,options=()):
             parts.append(icon+" "+detail[:260].replace(" · ","\n",1))
     if poem:
         parts.append("🍃 每日诗词\n"+poem[:180])
-    if street:
-        parts.append("🌏 "+street.replace(" https://","\nhttps://",1))
-    parts.append("📊 年度生活记录")
     return {"title":f"早安，Couture  ·  {clock(times[day])} 起床",
-            "subtitle":subtitle, "body":"\n\n".join(parts),
-            "url":f"https://github.com/{repo}"}
+            "subtitle":subtitle, "body":"\n\n".join(parts)}
