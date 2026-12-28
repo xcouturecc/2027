@@ -53,7 +53,7 @@ class Journal(unittest.TestCase):
                 dash.render(2027,date(2027,12,31),app.cfg,times,{first:3.2},{},src.repo)
                 text = Path("README.md").read_text()
                 self.assertIn("100.0%",text)
-                self.assertIn("早起 1 天",text)
+                self.assertIn("有 1 天在 07:00 前打卡",text)
                 self.assertIn("3.20 km",text)
                 self.assertIn("2027-12-01 — 2027-12-31",Path("reports.md").read_text())
 

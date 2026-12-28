@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 174" role="img">
+<title>晨光下的山路</title>
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#abd8d7"/><stop offset=".69" stop-color="#ffebc8"/></linearGradient>
+ <clipPath id="frame"><rect width="960" height="174" rx="14"/></clipPath>
+ <path id="pine" d="M0 0l-5 14h2l-6 12h4l-7 14h10v7h4v-7h10L5 26h4L3 14h2Z"/>
+</defs>
+<g clip-path="url(#frame)">
+<path fill="url(#sky)" d="M0 0H960V174H0Z"/>
+<circle cx="650" cy="83" r="51" fill="#fff4ce" opacity=".45"/><circle cx="650" cy="83" r="40" fill="#ffac63"/>
+<path fill="#fff7dd" opacity=".8" d="M518 62q25-3 38-2q20-18 49-2l77 4Zm178-28q43-3 55-9q19-8 42 3l57 6ZM60 40q34-2 55-10q20-5 38 4l82 6Z"/>
+<path fill="#94beba" d="M0 102L104 57l47 12 39-11 50 17 91-29 55 25 34-8 115 37 45-12 66 21 98-42 25 6 69-27 122 43v85H0Z"/>
+<path fill="#569796" d="M0 42Q100 61 175 90T340 96Q407 85 495 111L625 125Q721 95 788 84L960 22V174H0Z"/>
+<path fill="#286b70" d="M0 61Q110 69 238 109T592 134Q763 116 960 65V174H0Z"/>
+<path fill="#10474d" d="M0 89Q260 117 347 149Q432 156 535 137Q760 115 960 102V174H0Z"/>
+<path fill="#ffdb9d" d="M276 174Q398 144 549 143T599 126Q559 119 661 114Q580 120 617 124Q745 145 570 149Q437 152 380 174Z"/>
+<g fill="#10474d"><use href="#pine" transform="translate(65 27) scale(2)"/><use href="#pine" transform="translate(94 57) scale(1.4)"/><use href="#pine" transform="translate(124 74)"/><use href="#pine" transform="translate(819 81)"/><use href="#pine" transform="translate(844 53) scale(1.6)"/><use href="#pine" transform="translate(911 19) scale(2.3)"/></g>
+<path fill="none" stroke="#24555d" stroke-width="2" d="M410 30q8-1 13 5q4-6 12-6m10-11q6 0 9 4q3-5 10-5m-77 30q6 0 9 4q3-5 10-5"/>
+</g></svg>

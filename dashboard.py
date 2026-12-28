@@ -67,13 +67,35 @@ def render(year, today, cfg, times, runs, weeks, repo):
     start, end = date(year,1,1), date(year,12,31)
     stop = min(today,end)
     percent = max(0,(stop-start).days+1)/((end-start).days+1)
-    text, totals = summary(start,stop,times,runs,weeks)
+    _, totals = summary(start,stop,times,runs,weeks)
     def bar(p):
         n = min(20,int(p*20))
         return f"`{'█'*n}{'░'*(20-n)}` {p:.1%}"
-    lines = [f"# {year} · {cfg['title']}", "年度进度  "+bar(percent), text,
-             "## 起床时间", "![全年打卡分布](calendar.svg)", "07:00 前打卡计为早起。未打卡的日期不计入平均值。",
-             "## 月度趋势", "![平均起床时间和跑量](trends.svg)"]
+    url = f"https://github.com/{repo}"
+    previous = f"https://github.com/{repo.split('/')[0]}/{year-1}"
+    days = {d:m for d,m in times.items() if start <= d <= stop}
+    notes = sorted(((d,item) for d,item in weeks.items() if start<=d<=stop), reverse=True)
+    has_runs = bool(totals["公里"])
+    active = bool(days or notes or has_runs)
+    lines = [f"# {year} · {cfg['title']}", "![晨光下的山路](dawn.svg)"]
+    nav = [f"[打卡与周志]({url}/issues)", f"[回看 {year-1}]({previous})"]
+    if active:
+        nav.insert(0,"[统计报告](reports.md)")
+    lines.append("  ·  ".join(nav))
+    if not active:
+        lines += ["今年，记下每天几点起床、跑过哪些路，还有每周值得回味的小事。",
+                  "用 iPhone 快捷指令完成第一次打卡后，这里就会显示起床记录。"]
+    else:
+        lines.append(f"## 截至 {stop:%m 月 %d 日}　({percent:.1%})")
+        if days:
+            last = max(days)
+            early = sum(m < 420 for m in days.values())
+            lines += [f"最近打卡　**{last:%m 月 %d 日　}{clock(days[last])}**",
+                      f"| 打卡 | 平均起床 | 早起率 | 最长连续 |\n| --- | --- | --- | --- |\n"
+                      f"| {len(days)} 天 | {clock(mean(days.values()))} | {early/len(days):.1%} | {streak(days)[1]} 天 |",
+                      f"有 {early} 天在 07:00 前打卡。早起率按打卡天数计算。"]
+        if has_runs:
+            lines.append(f"累计跑步 **{totals['公里']:.2f} km**")
     goals = []
     for name,value in cfg["goals"].items():
         done,total = (totals[name],value) if name in totals else value
@@ -83,13 +105,21 @@ def render(year, today, cfg, times, runs, weeks, repo):
         lines += ["## 年度目标","\n".join(goals)]
     if events := countdown(cfg,stop):
         lines += ["## 倒计时","  \n".join(events)]
-    lines += ["## 手写周志", "  \n".join(f"[{d} · 第 {d.isocalendar().week} 周 · {title}]({url})"
-              for d,(url,title) in sorted(weeks.items(),reverse=True)[:5]) or "等待第一篇周志。"]
-    source = cfg["running"]
-    if runs and any(d.year==year for d in runs):
-        lines += ["## 奔跑继续","每月选取有轨迹的最长一次跑步，各图独立缩放。","![每月跑步路线](tracks.svg)",f"![年度跑步日历](https://raw.githubusercontent.com/{source}/master/assets/github_{year}.svg)"]
-    lines += ["## 年度档案",f"[统计报告](reports.md) · [打卡与周志](https://github.com/{repo}/issues) · "
-              f"[回看 {year-1}](https://github.com/{repo.split('/')[0]}/{year-1})"]
+    if notes:
+        lines += ["## 最近的周志", "\n".join(f"- {d:%m/%d}　[{title}]({link})"
+                  for d,(link,title) in notes[:3])]
+    if days:
+        lines += ["## 起床日历","![全年打卡分布](calendar.svg)"]
+    if has_runs:
+        lines.append("## 跑过的路")
+        if any(start<=d<=stop for d,_,_ in getattr(runs,"tracks",())):
+            lines += ["每月选取有轨迹的最长一次跑步，各图独立缩放。","![每月跑步路线](tracks.svg)"]
+        source = cfg["running"]
+        lines += ["<details>\n<summary>全年跑步日历</summary>",
+                  f"![年度跑步日历](https://raw.githubusercontent.com/{source}/master/assets/github_{year}.svg)", "</details>"]
+    if days or has_runs:
+        lines += ["<details>\n<summary>月均起床时间与跑量趋势</summary>",
+                  "![平均起床时间和跑量](trends.svg)", "</details>"]
     reports = [f"# {year} · 生活记录", "仅统计本年度，周报按周一至周日划分。"]
     for title,mode in [("年度","year"),("月度","month"),("每周","week")]:
         reports.append("## "+title)
