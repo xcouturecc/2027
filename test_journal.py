@@ -161,3 +161,19 @@ class Journal(unittest.TestCase):
             with self.assertRaises(ValueError):
                 src.send_bark("已记录","https://example.com/demo/")
             post.assert_called_once()
+
+    def test_running_page_after_first_run(self):
+        from contextlib import chdir
+        first = date(2027,1,1)
+        with tempfile.TemporaryDirectory() as folder, chdir(folder):
+            runs = {first-dash.DAY:5}
+            for distance in (0, 3):
+                runs[first] = distance
+                dash.render(2027,first,app.cfg,{},runs,{},src.repo)
+                text = Path("README.md").read_text()
+                self.assertNotIn("用 iPhone 快捷指令",text)
+                if distance:
+                    self.assertIn("https://github.com/xcouturecc/running/blob/master/assets/github_2027.svg)](https://run.xcouture.cc/)",text)
+                    self.assertNotIn("<details>",text.split("github_2027.svg")[0])
+                else:
+                    self.assertNotIn("github_2027.svg",text)

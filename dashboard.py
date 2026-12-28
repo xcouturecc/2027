@@ -83,8 +83,7 @@ def render(year, today, cfg, times, runs, weeks, repo):
         nav.insert(0,"[统计报告](reports.md)")
     lines.append("  ·  ".join(nav))
     if not active:
-        lines += ["今年，记下每天几点起床、跑过哪些路，还有每周值得回味的小事。",
-                  "用 iPhone 快捷指令完成第一次打卡后，这里就会显示起床记录。"]
+        lines.append("今年，记下每天几点起床、跑过哪些路，还有每周值得回味的小事。")
     else:
         lines.append(f"## 截至 {stop:%m 月 %d 日}　({percent:.1%})")
         if days:
@@ -111,12 +110,12 @@ def render(year, today, cfg, times, runs, weeks, repo):
     if days:
         lines += ["## 起床日历","![全年打卡分布](calendar.svg)"]
     if has_runs:
-        lines.append("## 跑过的路")
+        image = f"https://github.com/{cfg['running']}/blob/master/assets/github_{year}.svg"
+        lines += ["## 奔跑继续", f"[![{year} 年跑步日历]({image})](https://run.xcouture.cc/)"]
         if any(start<=d<=stop for d,_,_ in getattr(runs,"tracks",())):
-            lines += ["每月选取有轨迹的最长一次跑步，各图独立缩放。","![每月跑步路线](tracks.svg)"]
-        source = cfg["running"]
-        lines += ["<details>\n<summary>全年跑步日历</summary>",
-                  f"![年度跑步日历](https://raw.githubusercontent.com/{source}/master/assets/github_{year}.svg)", "</details>"]
+            lines += ["<details>\n<summary>每月跑步路线</summary>",
+                      "每月选取有轨迹的最长一次跑步，各图独立缩放。",
+                      "![每月跑步路线](tracks.svg)", "</details>"]
     if days or has_runs:
         lines += ["<details>\n<summary>月均起床时间与跑量趋势</summary>",
                   "![平均起床时间和跑量](trends.svg)", "</details>"]
