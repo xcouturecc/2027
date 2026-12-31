@@ -2,6 +2,25 @@
 
 ![晨光下的山路](dawn.svg)
 
-[打卡与周志](https://github.com/xcouturecc/2027/issues)  ·  [回看 2026](https://github.com/xcouturecc/2026)
+[统计报告](reports.md)  ·  [打卡与周志](https://github.com/xcouturecc/2027/issues)  ·  [回看 2026](https://github.com/xcouturecc/2026)
 
-今年，记下每天几点起床、跑过哪些路，还有每周值得回味的小事。
+## 截至 01 月 01 日　(0.3%)
+
+最近打卡　**01 月 01 日　07:36**
+
+| 打卡 | 平均起床 | 早起率 | 最长连续 |
+| --- | --- | --- | --- |
+| 1 天 | 07:36 | 0.0% | 1 天 |
+
+有 0 天在 07:00 前打卡。早起率按打卡天数计算。
+
+## 起床日历
+
+![全年打卡分布](calendar.svg)
+
+<details>
+<summary>月均起床时间与跑量趋势</summary>
+
+![平均起床时间和跑量](trends.svg)
+
+</details>
